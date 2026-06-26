@@ -1,0 +1,8 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "5wkOkHuki5fPAMr0D0jWz"
+uri = "file://retropie-ultimate-setup.zip"
+type = "unspecified"
+title = "retropie-ultimate-setup.sh"
