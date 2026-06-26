@@ -1,7 +1,8 @@
 #!/bin/bash
 # =============================================================================
 #  RetroPie Ultimate Setup — Raspberry Pi Zero 2W
-#  Cobre: overclock, interfaces, cloud, Ollama IA, Minecraft antigo, GUI
+#  Cobre: overclock, interfaces, cloud, Ollama IA, Minecraft antigo, GUI,
+#         hotspot Wi-Fi próprio, SSH pela rede local e pela internet
 # =============================================================================
 set -e
 
@@ -948,9 +949,377 @@ systemctl enable smbd
 ok "Samba: acesse \\\\$(hostname -I | awk '{print $1}')\\retropie pela rede"
 
 # =============================================================================
-# 12. SERVIÇO DE INICIALIZAÇÃO E AUTOSTART
+# 12. REDE — HOTSPOT WI-FI PRÓPRIO + SSH LOCAL E PELA INTERNET
 # =============================================================================
-hdr "12/12 — Autostart e inicialização"
+hdr "12/13 — Hotspot Wi-Fi + SSH local e remoto"
+
+# ─── Pacotes de rede ─────────────────────────────────────────────────────────
+apt-get install -y hostapd dnsmasq iptables-persistent iw wireless-tools \
+    net-tools rfkill openssh-server avahi-daemon
+
+systemctl unmask hostapd 2>/dev/null || true
+
+# ─── Configuração do Hotspot (wlan0 em modo AP simultâneo ao cliente) ────────
+# O Pi Zero 2W tem um chip Wi-Fi que suporta modo simultâneo STA+AP
+# via interface virtual uap0 criada em cima do wlan0.
+
+# Arquivo de configuração do hostapd
+HOTSPOT_SSID="RetroPie-$(hostname | tail -c 5)"
+HOTSPOT_PASS="retropie1234"
+
+cat > /etc/hostapd/hostapd.conf << EOF
+# Hotspot RetroPie — Pi Zero 2W
+interface=uap0
+driver=nl80211
+ssid=${HOTSPOT_SSID}
+hw_mode=g
+channel=6
+wmm_enabled=0
+macaddr_acl=0
+auth_algs=1
+ignore_broadcast_ssid=0
+wpa=2
+wpa_passphrase=${HOTSPOT_PASS}
+wpa_key_mgmt=WPA-PSK
+wpa_pairwise=TKIP
+rsn_pairwise=CCMP
+country_code=BR
+EOF
+
+# Apontar hostapd para o arquivo de configuração
+sed -i 's|^#DAEMON_CONF=.*|DAEMON_CONF="/etc/hostapd/hostapd.conf"|' \
+    /etc/default/hostapd 2>/dev/null || \
+    echo 'DAEMON_CONF="/etc/hostapd/hostapd.conf"' >> /etc/default/hostapd
+
+ok "Hotspot configurado: SSID='${HOTSPOT_SSID}' | Senha='${HOTSPOT_PASS}'"
+
+# ─── dnsmasq — DHCP para clientes do hotspot ─────────────────────────────────
+# Fazer backup da configuração original
+cp /etc/dnsmasq.conf /etc/dnsmasq.conf.bak 2>/dev/null || true
+
+cat > /etc/dnsmasq.d/retropie-hotspot.conf << 'EOF'
+# DHCP apenas na interface do hotspot (uap0)
+interface=uap0
+no-dhcp-interface=wlan0
+dhcp-range=192.168.73.10,192.168.73.50,255.255.255.0,24h
+dhcp-option=3,192.168.73.1
+dhcp-option=6,8.8.8.8,8.8.4.4
+server=8.8.8.8
+server=8.8.4.4
+log-queries
+log-dhcp
+bind-dynamic
+EOF
+
+ok "dnsmasq: DHCP configurado para 192.168.73.10–50"
+
+# ─── Script de criação da interface virtual uap0 ─────────────────────────────
+cat > /usr/local/bin/start-hotspot << 'HSEOF'
+#!/bin/bash
+# Cria interface virtual uap0 sobre wlan0 para modo STA+AP simultâneo
+set -e
+
+AP_IF="uap0"
+STA_IF="wlan0"
+AP_IP="192.168.73.1"
+AP_MASK="255.255.255.0"
+
+echo "[➜] Iniciando hotspot Wi-Fi (modo STA+AP simultâneo)..."
+
+# Desbloquear Wi-Fi
+rfkill unblock wifi 2>/dev/null || true
+
+# Criar interface virtual AP se não existir
+if ! ip link show "$AP_IF" &>/dev/null; then
+    iw dev "$STA_IF" interface add "$AP_IF" type __ap
+    ip link set "$AP_IF" address "$(cat /sys/class/net/$STA_IF/address \
+        | awk -F: '{printf "%02x:%s:%s:%s:%s:%s", (strtonum("0x"$1)+2)%256, $2,$3,$4,$5,$6}')" 2>/dev/null || \
+    ip link set "$AP_IF" up
+fi
+
+ip link set "$AP_IF" up
+ip addr flush dev "$AP_IF" 2>/dev/null || true
+ip addr add "${AP_IP}/24" dev "$AP_IF"
+
+# Ativar forwarding IP
+echo 1 > /proc/sys/net/ipv4/ip_forward
+
+# NAT: tudo que sai dos clientes do hotspot usa a internet do wlan0/eth0
+INTERNET_IF=$(ip route get 8.8.8.8 2>/dev/null | awk '{print $5; exit}' || echo "wlan0")
+iptables -t nat -C POSTROUTING -o "$INTERNET_IF" -j MASQUERADE 2>/dev/null || \
+    iptables -t nat -A POSTROUTING -o "$INTERNET_IF" -j MASQUERADE
+iptables -C FORWARD -i "$AP_IF" -o "$INTERNET_IF" -j ACCEPT 2>/dev/null || \
+    iptables -A FORWARD -i "$AP_IF" -o "$INTERNET_IF" -j ACCEPT
+iptables -C FORWARD -i "$INTERNET_IF" -o "$AP_IF" -m state \
+    --state RELATED,ESTABLISHED -j ACCEPT 2>/dev/null || \
+    iptables -A FORWARD -i "$INTERNET_IF" -o "$AP_IF" -m state \
+        --state RELATED,ESTABLISHED -j ACCEPT
+
+# Salvar regras de iptables
+netfilter-persistent save 2>/dev/null || iptables-save > /etc/iptables/rules.v4 2>/dev/null || true
+
+# Iniciar hostapd e dnsmasq
+systemctl restart hostapd
+systemctl restart dnsmasq
+
+echo "[✔] Hotspot ativo!"
+echo "    SSID    : $(grep '^ssid=' /etc/hostapd/hostapd.conf | cut -d= -f2)"
+echo "    Senha   : $(grep '^wpa_passphrase=' /etc/hostapd/hostapd.conf | cut -d= -f2)"
+echo "    IP do Pi: ${AP_IP}"
+echo "    SSH     : ssh pi@${AP_IP}"
+HSEOF
+chmod +x /usr/local/bin/start-hotspot
+
+# Script para trocar SSID e senha facilmente
+cat > /usr/local/bin/config-hotspot << 'CFGEOF'
+#!/bin/bash
+echo "╔═══════════════════════════════════════════╗"
+echo "║   Configurar Hotspot Wi-Fi do RetroPie    ║"
+echo "╚═══════════════════════════════════════════╝"
+read -rp "Novo nome do Wi-Fi (SSID) [Enter = manter]: " NEW_SSID
+read -rsp "Nova senha (mínimo 8 caracteres) [Enter = manter]: " NEW_PASS
+echo ""
+
+[ -n "$NEW_SSID" ] && \
+    sed -i "s/^ssid=.*/ssid=${NEW_SSID}/" /etc/hostapd/hostapd.conf
+[ -n "$NEW_PASS" ] && [ ${#NEW_PASS} -ge 8 ] && \
+    sed -i "s/^wpa_passphrase=.*/wpa_passphrase=${NEW_PASS}/" /etc/hostapd/hostapd.conf
+
+echo "Configuração salva. Reiniciando hotspot..."
+start-hotspot
+CFGEOF
+chmod +x /usr/local/bin/config-hotspot
+
+# ─── Serviço systemd do hotspot ───────────────────────────────────────────────
+cat > /etc/systemd/system/retropie-hotspot.service << 'EOF'
+[Unit]
+Description=RetroPie Hotspot Wi-Fi (STA+AP)
+After=network.target wpa_supplicant.service
+Wants=network.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/bin/start-hotspot
+ExecStop=/sbin/ip link delete uap0 2>/dev/null || true
+
+[Install]
+WantedBy=multi-user.target
+EOF
+systemctl daemon-reload
+systemctl enable retropie-hotspot
+
+ok "Serviço de hotspot criado e habilitado no boot"
+
+# ─── Persistência do IP forwarding ───────────────────────────────────────────
+grep -q "^net.ipv4.ip_forward" /etc/sysctl.conf 2>/dev/null || \
+    echo "net.ipv4.ip_forward=1" >> /etc/sysctl.conf
+sed -i 's/^#*net.ipv4.ip_forward.*/net.ipv4.ip_forward=1/' /etc/sysctl.conf
+
+# ─── SSH — configuração segura e otimizada ───────────────────────────────────
+SSH_CFG="/etc/ssh/sshd_config"
+
+# Fazer backup
+cp "$SSH_CFG" "${SSH_CFG}.bak" 2>/dev/null || true
+
+# Aplicar configurações de SSH
+python3 << 'PYSSH'
+import re
+
+path = "/etc/ssh/sshd_config"
+with open(path) as f:
+    content = f.read()
+
+settings = {
+    "PermitRootLogin":          "no",
+    "PasswordAuthentication":   "yes",
+    "PubkeyAuthentication":     "yes",
+    "X11Forwarding":            "yes",
+    "PrintMotd":                "no",
+    "AcceptEnv":                "LANG LC_*",
+    "Subsystem":                "sftp /usr/lib/openssh/sftp-server",
+    "ClientAliveInterval":      "60",
+    "ClientAliveCountMax":      "3",
+    "MaxAuthTries":             "5",
+    "LoginGraceTime":           "30",
+    "AllowTcpForwarding":       "yes",
+    "GatewayPorts":             "yes",
+    "TCPKeepAlive":             "yes",
+    "Compression":              "yes",
+}
+
+for key, val in settings.items():
+    pattern = rf'^#*\s*{re.escape(key)}\s+.*$'
+    new_line = f'{key} {val}'
+    if re.search(pattern, content, re.MULTILINE):
+        content = re.sub(pattern, new_line, content, flags=re.MULTILINE)
+    else:
+        content += f'\n{new_line}'
+
+with open(path, 'w') as f:
+    f.write(content)
+
+print("SSH configurado com sucesso")
+PYSSH
+
+systemctl enable ssh
+systemctl restart ssh 2>/dev/null || true
+ok "SSH configurado e ativo em todas as interfaces"
+
+# ─── Avahi mDNS — acesso por nome (retropie.local) ──────────────────────────
+systemctl enable avahi-daemon
+systemctl start  avahi-daemon 2>/dev/null || true
+hostnamectl set-hostname retropie 2>/dev/null || echo "retropie" > /etc/hostname
+ok "mDNS: acesse como 'ssh pi@retropie.local' na rede local"
+
+# ─── Tailscale — SSH seguro pela internet (sem abrir portas no roteador) ─────
+info "Instalando Tailscale (acesso SSH seguro pela internet)..."
+curl -fsSL https://tailscale.com/install.sh | sh 2>/dev/null || \
+    apt-get install -y tailscale 2>/dev/null || true
+
+if command -v tailscale &>/dev/null; then
+    systemctl enable tailscaled 2>/dev/null || true
+    systemctl start  tailscaled 2>/dev/null || true
+
+    # Script de ativação do Tailscale
+    cat > /usr/local/bin/ativar-ssh-internet << 'TSEOF'
+#!/bin/bash
+echo "╔══════════════════════════════════════════════════════╗"
+echo "║   SSH pela Internet — Tailscale                      ║"
+echo "║   Sem precisar abrir portas no roteador!             ║"
+echo "╚══════════════════════════════════════════════════════╝"
+echo ""
+echo "Conectando ao Tailscale..."
+echo "Um link será exibido — abra-o no celular ou PC para autorizar."
+echo ""
+tailscale up --ssh --accept-routes 2>/dev/null || \
+tailscale up --accept-routes
+echo ""
+echo "IP Tailscale deste Pi:"
+tailscale ip -4 2>/dev/null || ip addr show tailscale0 2>/dev/null | grep "inet " | awk '{print $2}'
+echo ""
+echo "Após autorizar, de qualquer lugar do mundo:"
+echo "  ssh pi@<ip-tailscale-acima>"
+echo "  (precisa ter o Tailscale instalado no outro dispositivo)"
+TSEOF
+    chmod +x /usr/local/bin/ativar-ssh-internet
+    ok "Tailscale instalado — execute 'ativar-ssh-internet' para ativar o SSH pela internet"
+else
+    # Fallback: Cloudflare Tunnel
+    info "Tailscale indisponível — tentando Cloudflare Tunnel como alternativa..."
+    CFARCH="arm64"
+    CF_URL="https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-${CFARCH}"
+    wget -q -O /usr/local/bin/cloudflared "$CF_URL" 2>/dev/null || \
+        curl -fsSL "$CF_URL" -o /usr/local/bin/cloudflared 2>/dev/null || true
+    chmod +x /usr/local/bin/cloudflared 2>/dev/null || true
+
+    cat > /usr/local/bin/ativar-ssh-internet << 'CFEOF'
+#!/bin/bash
+echo "╔══════════════════════════════════════════════════════╗"
+echo "║   SSH pela Internet — Cloudflare Tunnel              ║"
+echo "╚══════════════════════════════════════════════════════╝"
+echo ""
+echo "Iniciando túnel para SSH (porta 22)..."
+echo "Um URL será gerado — use-o para acessar de qualquer lugar."
+echo ""
+cloudflared tunnel --url ssh://localhost:22
+CFEOF
+    chmod +x /usr/local/bin/ativar-ssh-internet
+    warn "Usando Cloudflare Tunnel como alternativa ao Tailscale"
+fi
+
+# ─── Conectar o Pi à rede Wi-Fi do roteador (WPA supplicant) ─────────────────
+WPA_CFG="/etc/wpa_supplicant/wpa_supplicant.conf"
+
+# Criar script assistente para conectar ao Wi-Fi do roteador
+cat > /usr/local/bin/conectar-wifi << 'WIFIEOF'
+#!/bin/bash
+echo "╔═══════════════════════════════════════════════════╗"
+echo "║   Conectar Pi Zero 2W ao Wi-Fi do Roteador        ║"
+echo "╚═══════════════════════════════════════════════════╝"
+echo ""
+echo "Redes Wi-Fi disponíveis:"
+iwlist wlan0 scan 2>/dev/null | grep ESSID | sed 's/.*ESSID:"\(.*\)"/  → \1/' || \
+    echo "  (não foi possível escanear — certifique-se de que o Wi-Fi está ativo)"
+echo ""
+read -rp  "Nome da rede Wi-Fi (SSID): " SSID
+read -rsp "Senha da rede: " PASS
+echo ""
+
+if [ -z "$SSID" ]; then
+    echo "SSID não pode ser vazio."
+    exit 1
+fi
+
+# Adicionar rede ao wpa_supplicant
+wpa_passphrase "$SSID" "$PASS" >> /etc/wpa_supplicant/wpa_supplicant.conf 2>/dev/null
+
+# Reconectar
+wpa_cli -i wlan0 reconfigure 2>/dev/null || true
+sleep 3
+
+IP=$(ip addr show wlan0 2>/dev/null | grep "inet " | awk '{print $2}' | cut -d/ -f1)
+if [ -n "$IP" ]; then
+    echo "[✔] Conectado! IP do Pi na rede do roteador: $IP"
+    echo "    SSH pela rede local: ssh pi@$IP"
+    echo ""
+    echo "    Para SSH pela internet, execute: ativar-ssh-internet"
+else
+    echo "[!] Não foi possível obter IP ainda. Aguarde alguns segundos e tente:"
+    echo "    ip addr show wlan0"
+fi
+WIFIEOF
+chmod +x /usr/local/bin/conectar-wifi
+
+# Garantir que o wpa_supplicant.conf base existe
+if [ ! -f "$WPA_CFG" ]; then
+    cat > "$WPA_CFG" << 'EOF'
+ctrl_interface=DIR=/var/run/wpa_supplicant GROUP=netdev
+update_config=1
+country=BR
+EOF
+fi
+
+ok "Script 'conectar-wifi' criado para conectar ao roteador"
+
+# ─── Atualizar sysinfo com info de rede ──────────────────────────────────────
+cat > /usr/local/bin/sysinfo << 'EOF'
+#!/bin/bash
+echo "╔═══════════════════════════════════════════════╗"
+echo "║      RetroPie System Info — Pi Zero 2W        ║"
+echo "╚═══════════════════════════════════════════════╝"
+TEMP=$(cat /sys/class/thermal/thermal_zone0/temp 2>/dev/null | awk '{printf "%.1f°C", $1/1000}')
+FREQ=$(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq 2>/dev/null | awk '{printf "%.0fMHz", $1/1000}')
+RAM_USED=$(free -m | awk '/Mem:/{print $3}')
+RAM_TOTAL=$(free -m | awk '/Mem:/{print $2}')
+STORAGE=$(df -h / | awk 'NR==2{print $3"/"$2" ("$5" usado)"}')
+IP_LOCAL=$(ip addr show wlan0 2>/dev/null | grep "inet " | awk '{print $2}' | cut -d/ -f1)
+IP_HOTSPOT=$(ip addr show uap0 2>/dev/null | grep "inet " | awk '{print $2}' | cut -d/ -f1)
+IP_TAIL=$(tailscale ip -4 2>/dev/null || echo "inativo")
+echo ""
+echo "  CPU:          $FREQ"
+echo "  Temp:         $TEMP"
+echo "  RAM:          ${RAM_USED}MB / ${RAM_TOTAL}MB"
+echo "  SD Card:      $STORAGE"
+echo "  IP (roteador):  ${IP_LOCAL:-não conectado}"
+echo "  IP (hotspot):   ${IP_HOTSPOT:-hotspot inativo}"
+echo "  IP (internet):  ${IP_TAIL}"
+echo ""
+echo "  Overclock:    $(grep arm_freq /boot/config.txt | head -1 | cut -d= -f2)MHz"
+echo "  SSH local:    ssh pi@${IP_LOCAL:-retropie.local}"
+echo "  SSH hotspot:  ssh pi@${IP_HOTSPOT:-192.168.73.1}"
+echo "  SSH internet: ssh pi@${IP_TAIL} (via Tailscale)"
+echo "  VNC:          $(systemctl is-active vncserver-x11-serviced 2>/dev/null || echo inativo)"
+echo "  Hotspot:      $(systemctl is-active retropie-hotspot 2>/dev/null || echo inativo)"
+echo "  Ollama:       $(systemctl is-active ollama 2>/dev/null || echo inativo)"
+echo ""
+EOF
+chmod +x /usr/local/bin/sysinfo
+
+# =============================================================================
+# 13. SERVIÇO DE INICIALIZAÇÃO E AUTOSTART
+# =============================================================================
+hdr "13/13 — Autostart e inicialização"
 
 # Autostart do EmulationStation
 cat > /etc/systemd/system/emulationstation.service << 'EOF'
@@ -1021,15 +1390,27 @@ echo "║  ✔  Minecraft Alpha/Beta/Indev: $(ls $MINECRAFT_DIR/versions/ 2>/dev
 echo "║  ✔  Ollama IA offline (tinyllama)                        ║"
 echo "║  ✔  Samba: compartilhamento de rede ativo                ║"
 echo "║  ✔  Scraper de metadados (capas + vídeos)               ║"
+echo "║  ✔  Hotspot Wi-Fi próprio (STA+AP simultâneo)           ║"
+echo "║  ✔  SSH local, pelo hotspot e pela internet              ║"
+echo "║  ✔  Tailscale: SSH de qualquer lugar do mundo            ║"
 echo "║                                                          ║"
 echo "╠══════════════════════════════════════════════════════════╣"
 echo "║  PRÓXIMOS PASSOS:                                        ║"
-echo "║  1. Reinicie o Pi: sudo reboot                           ║"
-echo "║  2. Configure cloud: setup-cloud.sh                      ║"
-echo "║  3. Adicione ROMs em /home/pi/RetroPie/roms/<console>    ║"
-echo "║  4. Acesse pela rede: \\\\$(hostname -I | awk '{print $1}')\\retropie      ║"
-echo "║  5. VNC: conecte em $(hostname -I | awk '{print $1}'):5900                  ║"
-echo "║  6. IA: ai-assistant  |  Minecraft: minecraft-legacy     ║"
+echo "║  1. Reinicie: sudo reboot                                ║"
+echo "║  2. Conecte ao roteador: conectar-wifi                   ║"
+echo "║  3. Ative SSH pela internet: ativar-ssh-internet         ║"
+echo "║  4. Mude o nome/senha do hotspot: config-hotspot         ║"
+echo "║  5. Configure cloud: setup-cloud.sh                      ║"
+echo "║  6. Adicione ROMs em /home/pi/RetroPie/roms/<console>    ║"
+echo "║  7. VNC: conecte em $(hostname -I | awk '{print $1}'):5900             ║"
+echo "║  8. IA: ai-assistant  |  Minecraft: minecraft-legacy     ║"
+echo "║                                                          ║"
+echo "║  REDE (após reboot):                                     ║"
+echo "║   Wi-Fi hotspot : RetroPie-XXXXX / retropie1234          ║"
+echo "║   IP do hotspot : 192.168.73.1                           ║"
+echo "║   SSH hotspot   : ssh pi@192.168.73.1                    ║"
+echo "║   SSH local     : ssh pi@retropie.local                  ║"
+echo "║   SSH internet  : execute ativar-ssh-internet            ║"
 echo "║                                                          ║"
 echo "║  LOG COMPLETO: /var/log/retropie-ultimate-setup.log      ║"
 echo "╚══════════════════════════════════════════════════════════╝"
