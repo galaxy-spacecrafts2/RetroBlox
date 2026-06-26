@@ -1,4 +1,4 @@
-modules = ["nodejs-24", "python-3.11", "dotnet-8.0"]
+modules = ["nodejs-20", "web", "dotnet-8.0"]
 
 [deployment]
 router = "application"
@@ -29,13 +29,20 @@ outputType = "webview"
 
 [[workflows.workflow.tasks]]
 task = "shell.exec"
-args = "cd novetus-server && PORT=8000 dotnet run"
-waitForPort = 8000
+args = "cd novetus-server && PORT=5000 dotnet run"
+waitForPort = 5000
 
 [agent]
-stack = "PNPM_WORKSPACE"
+stack = "BEST_EFFORT_FALLBACK"
 expertMode = true
 
 [postMerge]
 path = "scripts/post-merge.sh"
 timeoutMs = 20000
+
+[nix]
+channel = "stable-25_05"
+
+[[ports]]
+localPort = 5000
+externalPort = 80

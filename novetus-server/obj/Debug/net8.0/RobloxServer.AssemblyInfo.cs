@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("RobloxServer")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+68ee4b040e4c427aca97d4a693de12e479447558")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+49696519fb059648017aba7670c7a831813a35d5")]
 [assembly: System.Reflection.AssemblyProductAttribute("RobloxServer")]
 [assembly: System.Reflection.AssemblyTitleAttribute("RobloxServer")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

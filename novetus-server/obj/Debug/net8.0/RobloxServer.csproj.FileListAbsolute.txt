@@ -141,3 +141,4 @@
 /home/runner/workspace/novetus-server/obj/Debug/net8.0/RobloxServer.pdb
 /home/runner/workspace/novetus-server/obj/Debug/net8.0/RobloxServer.genruntimeconfig.cache
 /home/runner/workspace/novetus-server/obj/Debug/net8.0/ref/RobloxServer.dll
+/home/runner/workspace/novetus-server/obj/Debug/net8.0/RobloxServer.sourcelink.json
