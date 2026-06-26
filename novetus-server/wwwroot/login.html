@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8"/>
+    <title>Login - ROBLOX</title>
+    <link rel="stylesheet" href="/css/roblox2010.css"/>
+</head>
+<body>
+<div id="MasterContainer">
+<div id="HeaderContainer">
+    <div id="Header">
+        <div id="Banner">
+            <div id="Options"><div id="Authentication"><a href="/register.html">Register</a></div></div>
+            <a href="/" id="Logo-text">R<span>O</span>BL<span>O</span>X</a>
+        </div>
+    </div>
+    <div class="Navigation">
+        <ul>
+            <li><a href="/">My ROBLOX</a></li>
+            <li><a href="/games.html">Games</a></li>
+            <li><a href="/forum.html">Forum</a></li>
+            <li><a href="/studio.html">Studio</a></li>
+        </ul>
+    </div>
+</div>
+<div id="Body">
+    <div style="width:340px; margin:40px auto;">
+        <div class="ShadowedStandardBox">
+            <div class="Shadow"></div>
+            <div class="ShadowedStandardBoxHeader">&#128272; Member Login</div>
+            <div class="Content" style="padding:20px;">
+                <div id="login-error" class="AlertBox error" style="display:none;"></div>
+                <label style="display:block; font-size:11px; font-weight:bold; margin-bottom:3px;">Username:</label>
+                <input type="text" id="username" style="width:100%; background:#f9f9f9; border:1px solid #ccc; padding:6px 8px; font-size:12px; margin-bottom:10px; border-radius:2px;"/>
+                <label style="display:block; font-size:11px; font-weight:bold; margin-bottom:3px;">Password:</label>
+                <input type="password" id="password" style="width:100%; background:#f9f9f9; border:1px solid #ccc; padding:6px 8px; font-size:12px; margin-bottom:14px; border-radius:2px;"
+                    onkeypress="if(event.key==='Enter') doLogin()"/>
+                <button class="btn-orange" onclick="doLogin()" style="width:100%; padding:8px; font-size:12px;">Login</button>
+                <div style="text-align:center; margin-top:10px;">
+                    <a href="/register.html" style="color:#e87722; font-size:11px;">Don&apos;t have an account? Register</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<div id="Footer">
+    <div style="width:900px; margin:0 auto;">
+        <a href="/">Home</a> | <a href="/register.html">Register</a>
+        <div>&copy; 2010 ROBLOX Corporation. Novetus Revival Server.</div>
+    </div>
+</div>
+</div>
+<script>
+async function doLogin() {
+    const username = document.getElementById('username').value.trim();
+    const password = document.getElementById('password').value;
+    const errEl = document.getElementById('login-error');
+    errEl.style.display = 'none';
+    if (!username || !password) { errEl.textContent = 'Please fill in all fields.'; errEl.style.display = 'block'; return; }
+    try {
+        const r = await fetch('/api/auth/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username, password })
+        });
+        const data = await r.json();
+        if (!r.ok) { errEl.textContent = data.error || 'Login failed.'; errEl.style.display = 'block'; return; }
+        localStorage.setItem('rbx_token', data.token);
+        localStorage.setItem('rbx_username', data.username);
+        localStorage.setItem('rbx_userId', data.userId);
+        location.href = '/';
+    } catch(e) {
+        errEl.textContent = 'Server error. Try again.';
+        errEl.style.display = 'block';
+    }
+}
+</script>
+</body>
+</html>

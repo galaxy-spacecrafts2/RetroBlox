@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8"/>
+    <title>Register - ROBLOX</title>
+    <link rel="stylesheet" href="/css/roblox2010.css"/>
+</head>
+<body>
+<div id="MasterContainer">
+<div id="HeaderContainer">
+    <div id="Header">
+        <div id="Banner">
+            <div id="Options"><div id="Authentication"><a href="/login.html">Login</a></div></div>
+            <a href="/" id="Logo-text">R<span>O</span>BL<span>O</span>X</a>
+        </div>
+    </div>
+    <div class="Navigation">
+        <ul>
+            <li><a href="/">My ROBLOX</a></li>
+            <li><a href="/games.html">Games</a></li>
+            <li><a href="/forum.html">Forum</a></li>
+            <li><a href="/studio.html">Studio</a></li>
+        </ul>
+    </div>
+</div>
+<div id="Body">
+    <div style="width:360px; margin:40px auto;">
+        <div class="ShadowedStandardBox">
+            <div class="Shadow"></div>
+            <div class="ShadowedStandardBoxHeader">&#128100; Create a Free Account</div>
+            <div class="Content" style="padding:20px;">
+                <div id="reg-error" class="AlertBox error" style="display:none;"></div>
+                <div id="reg-success" class="AlertBox success" style="display:none;"></div>
+                <label style="display:block; font-size:11px; font-weight:bold; margin-bottom:3px;">Username: <span style="color:#888;font-weight:normal;">(min 3 chars)</span></label>
+                <input type="text" id="username" maxlength="20" style="width:100%; background:#f9f9f9; border:1px solid #ccc; padding:6px 8px; font-size:12px; margin-bottom:10px; border-radius:2px;"/>
+                <label style="display:block; font-size:11px; font-weight:bold; margin-bottom:3px;">Email:</label>
+                <input type="email" id="email" style="width:100%; background:#f9f9f9; border:1px solid #ccc; padding:6px 8px; font-size:12px; margin-bottom:10px; border-radius:2px;"/>
+                <label style="display:block; font-size:11px; font-weight:bold; margin-bottom:3px;">Password: <span style="color:#888;font-weight:normal;">(min 6 chars)</span></label>
+                <input type="password" id="password" style="width:100%; background:#f9f9f9; border:1px solid #ccc; padding:6px 8px; font-size:12px; margin-bottom:10px; border-radius:2px;"/>
+                <label style="display:block; font-size:11px; font-weight:bold; margin-bottom:3px;">Confirm Password:</label>
+                <input type="password" id="confirm" style="width:100%; background:#f9f9f9; border:1px solid #ccc; padding:6px 8px; font-size:12px; margin-bottom:14px; border-radius:2px;"
+                    onkeypress="if(event.key==='Enter') doRegister()"/>
+                <button class="btn-orange" onclick="doRegister()" style="width:100%; padding:8px; font-size:12px;">Create Account</button>
+                <div style="text-align:center; margin-top:10px;">
+                    <a href="/login.html" style="color:#e87722; font-size:11px;">Already have an account? Login</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<div id="Footer">
+    <div style="width:900px; margin:0 auto;">
+        <a href="/">Home</a> | <a href="/login.html">Login</a>
+        <div>&copy; 2010 ROBLOX Corporation. Novetus Revival Server.</div>
+    </div>
+</div>
+</div>
+<script>
+async function doRegister() {
+    const username = document.getElementById('username').value.trim();
+    const email = document.getElementById('email').value.trim();
+    const password = document.getElementById('password').value;
+    const confirm = document.getElementById('confirm').value;
+    const errEl = document.getElementById('reg-error');
+    const sucEl = document.getElementById('reg-success');
+    errEl.style.display = 'none'; sucEl.style.display = 'none';
+
+    if (!username || !email || !password) { errEl.textContent = 'Please fill in all fields.'; errEl.style.display = 'block'; return; }
+    if (password !== confirm) { errEl.textContent = 'Passwords do not match.'; errEl.style.display = 'block'; return; }
+
+    try {
+        const r = await fetch('/api/auth/register', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username, email, password })
+        });
+        const data = await r.json();
+        if (!r.ok) { errEl.textContent = data.error || 'Registration failed.'; errEl.style.display = 'block'; return; }
+        sucEl.textContent = 'Account created! Redirecting to login...';
+        sucEl.style.display = 'block';
+        setTimeout(() => location.href = '/login.html', 1500);
+    } catch(e) {
+        errEl.textContent = 'Server error. Try again.';
+        errEl.style.display = 'block';
+    }
+}
+</script>
+</body>
+</html>

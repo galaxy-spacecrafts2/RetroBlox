@@ -1,0 +1,833 @@
+/* Roblox 2010-2011 Era CSS - Self-hosted recreation */
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: Verdana, Arial, sans-serif;
+    font-size: 11px;
+    background-color: #1a1a2e;
+    color: #333;
+}
+
+/* ===== HEADER / BANNER ===== */
+#HeaderContainer {
+    background: linear-gradient(180deg, #1a1a2e 0%, #16213e 100%);
+    border-bottom: 2px solid #e87722;
+}
+
+#Header {
+    width: 900px;
+    margin: 0 auto;
+    padding: 8px 0;
+}
+
+#Banner {
+    position: relative;
+    height: 60px;
+}
+
+#Logo {
+    display: inline-block;
+    width: 170px;
+    height: 50px;
+    background: url('/images/logo.png') no-repeat center center;
+    background-size: contain;
+    text-decoration: none;
+    vertical-align: middle;
+}
+
+#Logo-text {
+    display: inline-block;
+    font-size: 32px;
+    font-weight: bold;
+    color: #fff;
+    text-decoration: none;
+    letter-spacing: -1px;
+    font-family: Arial Black, Arial, sans-serif;
+    text-shadow: 2px 2px 4px rgba(0,0,0,0.8);
+}
+
+#Logo-text span {
+    color: #e87722;
+}
+
+#Options {
+    float: right;
+    padding-top: 16px;
+}
+
+#Authentication a {
+    color: #fff;
+    font-size: 11px;
+    text-decoration: none;
+    background: #e87722;
+    padding: 3px 10px;
+    border-radius: 2px;
+    margin-left: 4px;
+}
+
+#Authentication a:hover {
+    background: #ff9944;
+}
+
+/* ===== NAVIGATION ===== */
+.Navigation {
+    background: linear-gradient(180deg, #2d2d2d 0%, #1a1a1a 100%);
+    border-top: 1px solid #444;
+    border-bottom: 3px solid #e87722;
+}
+
+.Navigation ul {
+    list-style: none;
+    width: 900px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+}
+
+.Navigation ul li a {
+    display: block;
+    color: #fff;
+    text-decoration: none;
+    font-size: 12px;
+    font-weight: bold;
+    padding: 8px 12px;
+    text-shadow: 1px 1px 2px rgba(0,0,0,0.6);
+    transition: background 0.1s;
+}
+
+.Navigation ul li a:hover,
+.Navigation ul li a.active {
+    background: #e87722;
+    color: #fff;
+}
+
+/* ===== BODY CONTAINER ===== */
+#MasterContainer {
+    min-height: 100vh;
+}
+
+#Container {
+    background: #e5e5e5;
+    min-height: 600px;
+}
+
+#Body {
+    width: 900px;
+    margin: 0 auto;
+    padding: 10px 0;
+    overflow: hidden;
+}
+
+/* ===== ANNOUNCEMENT BAR ===== */
+#ctl00_Announcement {
+    background: #16213e;
+}
+
+.SystemAlert {
+    width: 900px;
+    margin: 0 auto;
+}
+
+.SystemAlertText {
+    background-color: #e87722 !important;
+    color: #fff;
+    font-weight: bold;
+    font-size: 11px;
+    padding: 4px 10px;
+    text-align: center;
+}
+
+/* ===== STANDARD BOXES ===== */
+.ShadowedStandardBox {
+    background: #fff;
+    border: 1px solid #ccc;
+    margin-bottom: 8px;
+    box-shadow: 2px 2px 4px rgba(0,0,0,0.15);
+}
+
+.Shadow {
+    height: 3px;
+    background: linear-gradient(180deg, #e87722 0%, #ff9944 100%);
+}
+
+.ShadowedStandardBoxHeader {
+    background: linear-gradient(180deg, #4a4a4a 0%, #2a2a2a 100%);
+    color: #fff;
+    font-weight: bold;
+    font-size: 12px;
+    padding: 5px 8px;
+    text-shadow: 1px 1px 2px rgba(0,0,0,0.5);
+}
+
+.Content {
+    padding: 8px;
+}
+
+/* ===== DARK GRADIENT BOX (Login) ===== */
+.DarkGradientBox {
+    background: linear-gradient(180deg, #3a3a5c 0%, #1a1a2e 100%);
+    border: 1px solid #555;
+    border-radius: 3px;
+    text-align: center;
+    padding: 10px;
+    color: #fff;
+}
+
+.DGB_Header {
+    font-size: 13px;
+    font-weight: bold;
+    color: #fff;
+    padding: 6px 0;
+    border-bottom: 1px solid #555;
+    margin-bottom: 8px;
+    text-shadow: 1px 1px 2px rgba(0,0,0,0.5);
+}
+
+.DGB_Label {
+    display: block;
+    color: #ccc;
+    font-size: 11px;
+    margin-bottom: 3px;
+}
+
+.DGB_TextBox {
+    background: #2a2a4a;
+    border: 1px solid #666;
+    color: #fff;
+    font-size: 11px;
+    padding: 4px 6px;
+    width: 130px;
+    border-radius: 2px;
+    margin-bottom: 6px;
+}
+
+.DGB_TextBox:focus {
+    outline: none;
+    border-color: #e87722;
+}
+
+.DGB_Button {
+    display: inline-block;
+    background: linear-gradient(180deg, #e87722 0%, #c55a00 100%);
+    color: #fff !important;
+    font-weight: bold;
+    font-size: 11px;
+    padding: 5px 15px;
+    border-radius: 3px;
+    text-decoration: none;
+    border: none;
+    cursor: pointer;
+    margin: 3px;
+    text-align: center;
+    text-shadow: 1px 1px 1px rgba(0,0,0,0.3);
+}
+
+.DGB_Button:hover {
+    background: linear-gradient(180deg, #ff9944 0%, #e87722 100%);
+}
+
+/* ===== COLUMNS ===== */
+.Column1c {
+    font-family: Verdana;
+    width: 570px;
+    float: left;
+}
+
+.Column2c {
+    font-family: Verdana;
+    width: 310px;
+    float: right;
+}
+
+/* ===== OUTLINE BOX ===== */
+.OutlineBox {
+    border: 1px solid #bbb;
+    background: #fff;
+    margin-bottom: 8px;
+}
+
+.OB_HeaderPositioner {
+    padding: 0;
+}
+
+.OB_Header {
+    background: linear-gradient(180deg, #5a5a7a 0%, #3a3a5a 100%);
+    color: #fff;
+    font-weight: bold;
+    font-size: 11px;
+    padding: 4px 8px;
+}
+
+.OB_Content {
+    padding: 6px;
+    overflow: hidden;
+}
+
+/* ===== FOOTER ===== */
+#Footer {
+    background: linear-gradient(180deg, #1a1a2e 0%, #0d0d1e 100%);
+    border-top: 2px solid #e87722;
+    color: #aaa;
+    font-size: 10px;
+    text-align: center;
+    padding: 15px 0;
+    margin-top: 20px;
+}
+
+#Footer a {
+    color: #e87722;
+    text-decoration: none;
+}
+
+#Footer a:hover {
+    text-decoration: underline;
+}
+
+/* ===== FORUM STYLES ===== */
+.ForumContainer {
+    width: 900px;
+    margin: 0 auto;
+    padding: 10px 0;
+}
+
+.ForumHeader {
+    background: linear-gradient(180deg, #2d2d2d 0%, #1a1a1a 100%);
+    color: #fff;
+    font-size: 14px;
+    font-weight: bold;
+    padding: 8px 12px;
+    border-bottom: 3px solid #e87722;
+    margin-bottom: 10px;
+}
+
+.ForumCategoryTable {
+    width: 100%;
+    border-collapse: collapse;
+    background: #fff;
+    border: 1px solid #ccc;
+    margin-bottom: 15px;
+    box-shadow: 2px 2px 4px rgba(0,0,0,0.1);
+}
+
+.ForumCategoryTable th {
+    background: linear-gradient(180deg, #4a4a6a 0%, #2a2a4a 100%);
+    color: #fff;
+    font-size: 11px;
+    font-weight: bold;
+    padding: 6px 10px;
+    text-align: left;
+    border-bottom: 2px solid #e87722;
+}
+
+.ForumCategoryTable td {
+    padding: 8px 10px;
+    border-bottom: 1px solid #eee;
+    vertical-align: middle;
+    font-size: 11px;
+}
+
+.ForumCategoryTable tr:last-child td {
+    border-bottom: none;
+}
+
+.ForumCategoryTable tr:hover td {
+    background: #f5f5ff;
+}
+
+.ForumCategoryTable .cat-icon {
+    width: 32px;
+    height: 32px;
+    background: #e87722;
+    border-radius: 4px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    font-size: 16px;
+    margin-right: 8px;
+    vertical-align: middle;
+}
+
+.ForumCategoryTable .cat-name {
+    font-weight: bold;
+    font-size: 12px;
+    color: #1a1a5a;
+}
+
+.ForumCategoryTable .cat-name a {
+    color: #1a1a5a;
+    text-decoration: none;
+}
+
+.ForumCategoryTable .cat-name a:hover {
+    color: #e87722;
+    text-decoration: underline;
+}
+
+.ForumCategoryTable .cat-desc {
+    color: #666;
+    font-size: 10px;
+    margin-top: 2px;
+}
+
+.ForumCategoryTable .cat-stats {
+    color: #555;
+    font-size: 10px;
+    text-align: center;
+    width: 80px;
+}
+
+.ForumCategoryTable .cat-last {
+    color: #555;
+    font-size: 10px;
+    width: 200px;
+}
+
+.ForumCategoryTable .cat-last a {
+    color: #1a1a5a;
+    text-decoration: none;
+    font-weight: bold;
+}
+
+.ForumCategoryTable .cat-last a:hover {
+    color: #e87722;
+}
+
+/* Thread list */
+.ThreadTable {
+    width: 100%;
+    border-collapse: collapse;
+    background: #fff;
+    border: 1px solid #ccc;
+    margin-bottom: 15px;
+    box-shadow: 2px 2px 4px rgba(0,0,0,0.1);
+}
+
+.ThreadTable th {
+    background: linear-gradient(180deg, #4a4a6a 0%, #2a2a4a 100%);
+    color: #fff;
+    font-size: 11px;
+    font-weight: bold;
+    padding: 6px 10px;
+    text-align: left;
+    border-bottom: 2px solid #e87722;
+}
+
+.ThreadTable td {
+    padding: 7px 10px;
+    border-bottom: 1px solid #eee;
+    vertical-align: middle;
+    font-size: 11px;
+}
+
+.ThreadTable tr:last-child td {
+    border-bottom: none;
+}
+
+.ThreadTable tr:hover td {
+    background: #f5f5ff;
+}
+
+.ThreadTable .thread-title a {
+    color: #1a1a5a;
+    text-decoration: none;
+    font-weight: bold;
+    font-size: 12px;
+}
+
+.ThreadTable .thread-title a:hover {
+    color: #e87722;
+    text-decoration: underline;
+}
+
+.ThreadTable .thread-meta {
+    color: #888;
+    font-size: 10px;
+    margin-top: 2px;
+}
+
+.badge-pinned {
+    display: inline-block;
+    background: #e87722;
+    color: #fff;
+    font-size: 9px;
+    font-weight: bold;
+    padding: 1px 5px;
+    border-radius: 2px;
+    margin-right: 4px;
+}
+
+.badge-locked {
+    display: inline-block;
+    background: #888;
+    color: #fff;
+    font-size: 9px;
+    font-weight: bold;
+    padding: 1px 5px;
+    border-radius: 2px;
+    margin-right: 4px;
+}
+
+/* Post styles */
+.PostTable {
+    width: 100%;
+    border-collapse: collapse;
+    background: #fff;
+    border: 1px solid #ccc;
+    margin-bottom: 12px;
+    box-shadow: 2px 2px 4px rgba(0,0,0,0.1);
+}
+
+.PostTable .post-author-cell {
+    background: linear-gradient(180deg, #3a3a5c 0%, #1e1e3a 100%);
+    color: #fff;
+    width: 120px;
+    padding: 10px 8px;
+    text-align: center;
+    vertical-align: top;
+    border-right: 2px solid #e87722;
+}
+
+.PostTable .post-author-name {
+    font-weight: bold;
+    font-size: 12px;
+    color: #ffc080;
+    margin-bottom: 6px;
+}
+
+.PostTable .post-avatar {
+    width: 80px;
+    height: 80px;
+    background: #2a2a4a;
+    border: 2px solid #e87722;
+    border-radius: 4px;
+    display: block;
+    margin: 0 auto 6px auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 32px;
+}
+
+.PostTable .post-content-cell {
+    padding: 10px 12px;
+    vertical-align: top;
+}
+
+.PostTable .post-header {
+    background: #f0f0f8;
+    border-bottom: 1px solid #ddd;
+    padding: 4px 8px;
+    font-size: 10px;
+    color: #666;
+    margin: -10px -12px 10px -12px;
+}
+
+.PostTable .post-body {
+    font-size: 12px;
+    line-height: 1.6;
+    color: #333;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+/* New thread / reply form */
+.ForumForm {
+    background: #fff;
+    border: 1px solid #ccc;
+    padding: 12px;
+    margin-bottom: 15px;
+    box-shadow: 2px 2px 4px rgba(0,0,0,0.1);
+}
+
+.ForumForm h3 {
+    font-size: 13px;
+    color: #1a1a5a;
+    border-bottom: 2px solid #e87722;
+    padding-bottom: 6px;
+    margin-bottom: 10px;
+}
+
+.ForumForm label {
+    display: block;
+    font-size: 11px;
+    font-weight: bold;
+    color: #333;
+    margin-bottom: 3px;
+}
+
+.ForumForm input[type="text"],
+.ForumForm textarea {
+    width: 100%;
+    background: #f9f9f9;
+    border: 1px solid #ccc;
+    padding: 6px 8px;
+    font-size: 11px;
+    font-family: Verdana, Arial, sans-serif;
+    border-radius: 2px;
+    margin-bottom: 8px;
+}
+
+.ForumForm input[type="text"]:focus,
+.ForumForm textarea:focus {
+    outline: none;
+    border-color: #e87722;
+    background: #fff;
+}
+
+.ForumForm textarea {
+    height: 120px;
+    resize: vertical;
+}
+
+.btn-orange {
+    background: linear-gradient(180deg, #e87722 0%, #c55a00 100%);
+    color: #fff;
+    font-weight: bold;
+    font-size: 11px;
+    padding: 6px 16px;
+    border: none;
+    border-radius: 3px;
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-block;
+    text-shadow: 1px 1px 1px rgba(0,0,0,0.3);
+}
+
+.btn-orange:hover {
+    background: linear-gradient(180deg, #ff9944 0%, #e87722 100%);
+}
+
+.btn-grey {
+    background: linear-gradient(180deg, #888 0%, #555 100%);
+    color: #fff;
+    font-weight: bold;
+    font-size: 11px;
+    padding: 6px 16px;
+    border: none;
+    border-radius: 3px;
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-block;
+}
+
+.btn-grey:hover {
+    background: linear-gradient(180deg, #aaa 0%, #888 100%);
+}
+
+/* Breadcrumb */
+.Breadcrumb {
+    font-size: 11px;
+    color: #888;
+    margin-bottom: 8px;
+    padding: 5px 0;
+}
+
+.Breadcrumb a {
+    color: #1a1a5a;
+    text-decoration: none;
+}
+
+.Breadcrumb a:hover {
+    color: #e87722;
+    text-decoration: underline;
+}
+
+.Breadcrumb span {
+    margin: 0 4px;
+    color: #aaa;
+}
+
+/* Pagination */
+.Pagination {
+    text-align: center;
+    padding: 8px 0;
+    font-size: 11px;
+}
+
+.Pagination a, .Pagination span {
+    display: inline-block;
+    padding: 3px 8px;
+    margin: 0 2px;
+    border: 1px solid #ccc;
+    background: #fff;
+    color: #333;
+    text-decoration: none;
+    border-radius: 2px;
+}
+
+.Pagination a:hover {
+    background: #e87722;
+    color: #fff;
+    border-color: #e87722;
+}
+
+.Pagination span.current {
+    background: #e87722;
+    color: #fff;
+    border-color: #e87722;
+    font-weight: bold;
+}
+
+/* Login notice */
+.LoginNotice {
+    background: #fffbe6;
+    border: 1px solid #e87722;
+    padding: 8px 12px;
+    font-size: 11px;
+    color: #555;
+    margin-bottom: 10px;
+    border-radius: 2px;
+}
+
+.LoginNotice a {
+    color: #e87722;
+    font-weight: bold;
+    text-decoration: none;
+}
+
+/* Alert / success messages */
+.AlertBox {
+    padding: 8px 12px;
+    font-size: 11px;
+    border-radius: 2px;
+    margin-bottom: 8px;
+}
+
+.AlertBox.error {
+    background: #ffe5e5;
+    border: 1px solid #cc0000;
+    color: #cc0000;
+}
+
+.AlertBox.success {
+    background: #e5ffe5;
+    border: 1px solid #008800;
+    color: #006600;
+}
+
+/* Studio page */
+.StudioFeatureGrid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin: 10px 0;
+}
+
+.StudioFeatureCard {
+    background: #fff;
+    border: 1px solid #ccc;
+    padding: 10px;
+    border-top: 3px solid #e87722;
+    box-shadow: 2px 2px 4px rgba(0,0,0,0.1);
+}
+
+.StudioFeatureCard h4 {
+    font-size: 12px;
+    color: #1a1a5a;
+    margin-bottom: 5px;
+}
+
+.StudioFeatureCard p {
+    font-size: 10px;
+    color: #666;
+    line-height: 1.5;
+}
+
+/* Home page specific */
+.HomeGrid {
+    overflow: hidden;
+}
+
+.SignUpAndPlay {
+    display: block;
+    background: linear-gradient(180deg, #e87722 0%, #c55a00 100%);
+    color: #fff;
+    font-weight: bold;
+    font-size: 15px;
+    text-decoration: none;
+    padding: 10px 20px;
+    border-radius: 4px;
+    text-align: center;
+    text-shadow: 1px 1px 2px rgba(0,0,0,0.3);
+    margin: 5px 0;
+}
+
+.SignUpAndPlay:hover {
+    background: linear-gradient(180deg, #ff9944 0%, #e87722 100%);
+}
+
+/* Catalog-style game cards */
+.GameGrid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 8px;
+}
+
+.GameCard {
+    width: 140px;
+    background: #fff;
+    border: 1px solid #ccc;
+    box-shadow: 1px 1px 3px rgba(0,0,0,0.1);
+    text-align: center;
+}
+
+.GameCard img {
+    width: 140px;
+    height: 100px;
+    object-fit: cover;
+    display: block;
+    background: #ddd;
+}
+
+.GameCard .game-placeholder {
+    width: 140px;
+    height: 100px;
+    background: linear-gradient(135deg, #2a2a5a, #4a4a8a);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    font-size: 24px;
+}
+
+.GameCard .game-title {
+    font-size: 10px;
+    font-weight: bold;
+    color: #333;
+    padding: 4px;
+    text-overflow: ellipsis;
+    overflow: hidden;
+    white-space: nowrap;
+}
+
+.GameCard .game-creator {
+    font-size: 9px;
+    color: #888;
+    padding: 0 4px 4px;
+}
+
+/* Token display */
+.TokenCount {
+    background: #2a2a4a;
+    color: #ffd700;
+    font-size: 10px;
+    font-weight: bold;
+    padding: 2px 8px;
+    border-radius: 10px;
+    display: inline-block;
+}
+
+/* Loading spinner */
+.loading {
+    text-align: center;
+    padding: 20px;
+    color: #888;
+    font-size: 12px;
+}

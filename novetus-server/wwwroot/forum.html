@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8"/>
+    <title>Forum - ROBLOX</title>
+    <meta name="description" content="The ROBLOX community forum. Discuss games, get help, share scripts, and more."/>
+    <link rel="stylesheet" href="/css/roblox2010.css"/>
+</head>
+<body>
+<div id="MasterContainer">
+
+<!-- HEADER -->
+<div id="HeaderContainer">
+    <div id="Header">
+        <div id="Banner">
+            <div id="Options">
+                <div id="Authentication">
+                    <span id="auth-links">
+                        <a href="/login.html">Login</a>
+                        <a href="/register.html">Register</a>
+                    </span>
+                    <span id="logged-in-links" style="display:none;">
+                        <span style="color:#ccc;font-size:11px;">Welcome, <strong id="nav-username" style="color:#e87722;"></strong></span>
+                        <a href="#" onclick="logout(); return false;" style="background:#555;">Logout</a>
+                    </span>
+                </div>
+            </div>
+            <a href="/" id="Logo-text">R<span>O</span>BL<span>O</span>X</a>
+        </div>
+    </div>
+    <div class="Navigation">
+        <ul>
+            <li><a href="/">My ROBLOX</a></li>
+            <li><a href="/games.html">Games</a></li>
+            <li><a href="/catalog.html">Catalog</a></li>
+            <li><a href="/people.html">People</a></li>
+            <li><a href="/forum.html" class="active">Forum</a></li>
+            <li><a href="/studio.html">Studio</a></li>
+            <li><a href="/news.html">News</a></li>
+            <li><a href="/help.html">Help</a></li>
+        </ul>
+    </div>
+</div>
+
+<!-- ANNOUNCEMENT -->
+<div id="ctl00_Announcement">
+    <div class="SystemAlert">
+        <div class="SystemAlertText" style="background-color:#e87722;">
+            &#9888; Welcome to the Novetus Roblox 2010 Revival Server! Join the community and start building!
+        </div>
+    </div>
+</div>
+
+<!-- BODY -->
+<div id="Body">
+    <div class="ForumContainer">
+        <!-- Breadcrumb -->
+        <div class="Breadcrumb" id="breadcrumb">
+            <a href="/">Home</a><span>&rsaquo;</span><strong>Forum</strong>
+        </div>
+
+        <!-- Main view is dynamically rendered -->
+        <div id="forum-view">
+            <div class="loading">Loading forum...</div>
+        </div>
+    </div>
+</div>
+
+<!-- FOOTER -->
+<div id="Footer">
+    <div style="width:900px; margin:0 auto;">
+        <div style="margin-bottom:8px;">
+            <a href="/">Home</a> | <a href="/games.html">Games</a> | <a href="/forum.html">Forum</a> | <a href="/studio.html">Studio</a>
+        </div>
+        <div>&copy; 2010 ROBLOX Corporation. Novetus Revival Server.</div>
+    </div>
+</div>
+
+</div><!-- /MasterContainer -->
+
+<script>
+const API = '';
+let currentCategoryId = null;
+let currentThreadId = null;
+
+function esc(s) {
+    return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function timeAgo(dateStr) {
+    const d = new Date(dateStr);
+    const diff = (Date.now() - d.getTime()) / 1000;
+    if (diff < 60) return 'just now';
+    if (diff < 3600) return Math.floor(diff/60) + ' min ago';
+    if (diff < 86400) return Math.floor(diff/3600) + ' hr ago';
+    if (diff < 86400*30) return Math.floor(diff/86400) + ' days ago';
+    return d.toLocaleDateString();
+}
+
+// Auth
+function getToken() { return localStorage.getItem('rbx_token'); }
+function getUsername() { return localStorage.getItem('rbx_username'); }
+
+function checkAuth() {
+    const token = getToken();
+    const username = getUsername();
+    if (token && username) {
+        document.getElementById('auth-links').style.display = 'none';
+        document.getElementById('logged-in-links').style.display = 'inline';
+        document.getElementById('nav-username').textContent = username;
+    }
+}
+
+function logout() {
+    localStorage.removeItem('rbx_token');
+    localStorage.removeItem('rbx_username');
+    localStorage.removeItem('rbx_userId');
+    location.reload();
+}
+
+// Router
+function getParams() {
+    const p = new URLSearchParams(location.search);
+    return { cat: p.get('cat'), thread: p.get('thread'), page: parseInt(p.get('page') || '1') };
+}
+
+async function route() {
+    const { cat, thread, page } = getParams();
+    if (thread) {
+        await showThread(parseInt(thread), page);
+    } else if (cat) {
+        await showCategory(parseInt(cat), page);
+    } else {
+        await showCategories();
+    }
+}
+
+// ===== CATEGORIES =====
+async function showCategories() {
+    document.getElementById('breadcrumb').innerHTML = '<a href="/">Home</a><span>&rsaquo;</span><strong>Forum</strong>';
+    try {
+        const r = await fetch('/api/forum/categories');
+        const cats = await r.json();
+        const icons = { 1:'&#128172;', 2:'&#127981;', 3:'&#128187;', 4:'&#9876;', 5:'&#128512;', 6:'&#128240;' };
+
+        let html = `
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <div class="ForumHeader" style="margin:0; flex:1;">&#128172; ROBLOX Forum</div>
+        </div>
+        <table class="ForumCategoryTable">
+            <thead>
+                <tr>
+                    <th colspan="2">Category</th>
+                    <th style="width:70px; text-align:center;">Threads</th>
+                    <th style="width:70px; text-align:center;">Posts</th>
+                    <th style="width:220px;">Last Thread</th>
+                </tr>
+            </thead>
+            <tbody>`;
+
+        for (const cat of cats) {
+            html += `<tr>
+                <td style="width:40px; text-align:center;">
+                    <span class="cat-icon">${icons[cat.id] || '&#128172;'}</span>
+                </td>
+                <td>
+                    <div class="cat-name"><a href="/forum.html?cat=${cat.id}">${esc(cat.name)}</a></div>
+                    <div class="cat-desc">${esc(cat.description)}</div>
+                </td>
+                <td class="cat-stats">${cat.threadCount}</td>
+                <td class="cat-stats">${cat.postCount}</td>
+                <td class="cat-last">
+                    ${cat.lastThread
+                        ? `<a href="/forum.html?thread=${cat.lastThread.id}">${esc(cat.lastThread.title)}</a>
+                           <div style="color:#aaa; font-size:10px;">by ${esc(cat.lastThread.authorName)} &bull; ${timeAgo(cat.lastThread.updatedAt)}</div>`
+                        : '<span style="color:#aaa;">No threads yet</span>'}
+                </td>
+            </tr>`;
+        }
+
+        html += `</tbody></table>`;
+        document.getElementById('forum-view').innerHTML = html;
+    } catch(e) {
+        document.getElementById('forum-view').innerHTML = '<div class="AlertBox error">Failed to load forum categories.</div>';
+    }
+}
+
+// ===== THREAD LIST =====
+async function showCategory(catId, page) {
+    try {
+        const r = await fetch(`/api/forum/categories/${catId}/threads?page=${page}&pageSize=20`);
+        const data = await r.json();
+        const { category, threads, total, pageSize } = data;
+        const totalPages = Math.ceil(total / pageSize);
+
+        document.getElementById('breadcrumb').innerHTML =
+            `<a href="/">Home</a><span>&rsaquo;</span><a href="/forum.html">Forum</a><span>&rsaquo;</span><strong>${esc(category.name)}</strong>`;
+
+        const loggedIn = !!getToken();
+
+        let html = `
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <div class="ForumHeader" style="margin:0; flex:1;">&#128172; ${esc(category.name)}</div>
+            ${loggedIn ? `<button class="btn-orange" style="margin-left:10px;" onclick="showNewThreadForm(${catId})">+ New Thread</button>` : ''}
+        </div>
+        <div style="font-size:10px; color:#666; margin-bottom:8px;">${esc(category.description)}</div>
+
+        <div id="new-thread-form" style="display:none;"></div>
+
+        <table class="ThreadTable">
+            <thead>
+                <tr>
+                    <th colspan="2">Thread</th>
+                    <th style="width:60px; text-align:center;">Replies</th>
+                    <th style="width:160px;">Last Post</th>
+                </tr>
+            </thead>
+            <tbody id="thread-list">`;
+
+        if (!threads.length) {
+            html += `<tr><td colspan="4" style="text-align:center; color:#888; padding:20px;">No threads yet. Be the first to post!</td></tr>`;
+        }
+
+        for (const t of threads) {
+            html += `<tr>
+                <td style="width:30px; text-align:center; font-size:18px;">
+                    ${t.isLocked ? '&#128274;' : t.isPinned ? '&#128204;' : '&#128196;'}
+                </td>
+                <td>
+                    <div class="thread-title">
+                        ${t.isPinned ? '<span class="badge-pinned">PINNED</span>' : ''}
+                        ${t.isLocked ? '<span class="badge-locked">LOCKED</span>' : ''}
+                        <a href="/forum.html?thread=${t.id}">${esc(t.title)}</a>
+                    </div>
+                    <div class="thread-meta">by ${esc(t.authorName)} &bull; ${timeAgo(t.createdAt)}</div>
+                </td>
+                <td style="text-align:center; color:#555;">${Math.max(0, t.replyCount)}</td>
+                <td style="font-size:10px; color:#666;">
+                    ${t.lastPost
+                        ? `${timeAgo(t.lastPost.createdAt)}<br/><span style="color:#888;">by ${esc(t.lastPost.authorName)}</span>`
+                        : '-'}
+                </td>
+            </tr>`;
+        }
+
+        html += `</tbody></table>`;
+
+        // Pagination
+        if (totalPages > 1) {
+            html += '<div class="Pagination">';
+            for (let i = 1; i <= totalPages; i++) {
+                if (i === page) html += `<span class="current">${i}</span>`;
+                else html += `<a href="/forum.html?cat=${catId}&page=${i}">${i}</a>`;
+            }
+            html += '</div>';
+        }
+
+        document.getElementById('forum-view').innerHTML = html;
+    } catch(e) {
+        document.getElementById('forum-view').innerHTML = '<div class="AlertBox error">Failed to load threads.</div>';
+    }
+}
+
+function showNewThreadForm(catId) {
+    const el = document.getElementById('new-thread-form');
+    if (el.style.display !== 'none') { el.style.display = 'none'; return; }
+    el.style.display = 'block';
+    el.innerHTML = `
+    <div class="ForumForm">
+        <h3>&#128221; Create New Thread</h3>
+        <div id="new-thread-error" class="AlertBox error" style="display:none;"></div>
+        <label>Thread Title:</label>
+        <input type="text" id="nt-title" placeholder="Enter thread title..." maxlength="120"/>
+        <label>Post Content:</label>
+        <textarea id="nt-content" placeholder="Write your post here..."></textarea>
+        <button class="btn-orange" onclick="submitNewThread(${catId})">Post Thread</button>
+        <a class="btn-grey" href="#" onclick="document.getElementById('new-thread-form').style.display='none'; return false;" style="margin-left:8px;">Cancel</a>
+    </div>`;
+    el.scrollIntoView({ behavior: 'smooth' });
+}
+
+async function submitNewThread(catId) {
+    const title = document.getElementById('nt-title').value.trim();
+    const content = document.getElementById('nt-content').value.trim();
+    const errEl = document.getElementById('new-thread-error');
+    errEl.style.display = 'none';
+    if (!title) { errEl.textContent = 'Title is required.'; errEl.style.display = 'block'; return; }
+    if (!content) { errEl.textContent = 'Post content is required.'; errEl.style.display = 'block'; return; }
+    try {
+        const r = await fetch(`/api/forum/categories/${catId}/threads`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + getToken() },
+            body: JSON.stringify({ title, content })
+        });
+        const data = await r.json();
+        if (!r.ok) { errEl.textContent = data.error || 'Failed to create thread.'; errEl.style.display = 'block'; return; }
+        location.href = `/forum.html?thread=${data.threadId}`;
+    } catch(e) {
+        errEl.textContent = 'Server error. Try again.';
+        errEl.style.display = 'block';
+    }
+}
+
+// ===== THREAD VIEW =====
+async function showThread(threadId, page) {
+    try {
+        const r = await fetch(`/api/forum/threads/${threadId}?page=${page}&pageSize=15`);
+        const data = await r.json();
+        const { thread, posts, total, pageSize } = data;
+        const totalPages = Math.ceil(total / pageSize);
+        const loggedIn = !!getToken();
+        const myUsername = getUsername();
+
+        document.getElementById('breadcrumb').innerHTML =
+            `<a href="/">Home</a><span>&rsaquo;</span>
+             <a href="/forum.html">Forum</a><span>&rsaquo;</span>
+             <a href="/forum.html?cat=${thread.categoryId}">${esc(thread.categoryName)}</a><span>&rsaquo;</span>
+             <strong>${esc(thread.title)}</strong>`;
+
+        let html = `
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <div class="ForumHeader" style="margin:0; flex:1;">
+                ${thread.isLocked ? '&#128274; ' : ''}${esc(thread.title)}
+                ${thread.isPinned ? '<span class="badge-pinned">PINNED</span>' : ''}
+                ${thread.isLocked ? '<span class="badge-locked">LOCKED</span>' : ''}
+            </div>
+            <a href="/forum.html?cat=${thread.categoryId}" class="btn-grey" style="margin-left:10px; font-size:10px;">&#8592; Back</a>
+        </div>`;
+
+        // Posts
+        for (const post of posts) {
+            const isAuthor = myUsername && post.authorName === myUsername;
+            html += `
+            <table class="PostTable" style="width:100%; margin-bottom:10px;">
+                <tr>
+                    <td class="post-author-cell">
+                        <div class="post-avatar">&#128100;</div>
+                        <div class="post-author-name">${esc(post.authorName)}</div>
+                        <div style="font-size:9px; color:#aaa;">Member</div>
+                    </td>
+                    <td class="post-content-cell">
+                        <div class="post-header">
+                            Posted ${timeAgo(post.createdAt)}${post.editedAt ? ' (edited)' : ''}
+                            ${isAuthor ? `<span style="float:right;"><a href="#" onclick="deletePost(${post.id}); return false;" style="color:#cc0000; font-size:10px;">Delete</a></span>` : ''}
+                        </div>
+                        <div class="post-body">${esc(post.content)}</div>
+                    </td>
+                </tr>
+            </table>`;
+        }
+
+        // Pagination
+        if (totalPages > 1) {
+            html += '<div class="Pagination">';
+            for (let i = 1; i <= totalPages; i++) {
+                if (i === page) html += `<span class="current">${i}</span>`;
+                else html += `<a href="/forum.html?thread=${threadId}&page=${i}">${i}</a>`;
+            }
+            html += '</div>';
+        }
+
+        // Reply form
+        if (loggedIn && !thread.isLocked) {
+            html += `
+            <div class="ForumForm" id="reply-form">
+                <h3>&#128221; Post a Reply</h3>
+                <div id="reply-error" class="AlertBox error" style="display:none;"></div>
+                <label>Your Reply:</label>
+                <textarea id="reply-content" placeholder="Write your reply here..."></textarea>
+                <button class="btn-orange" onclick="submitReply(${threadId})">Post Reply</button>
+            </div>`;
+        } else if (!loggedIn) {
+            html += `<div class="LoginNotice">&#128274; You must <a href="/login.html">login</a> or <a href="/register.html">register</a> to post a reply.</div>`;
+        } else if (thread.isLocked) {
+            html += `<div class="LoginNotice">&#128274; This thread is locked. No new replies can be posted.</div>`;
+        }
+
+        document.getElementById('forum-view').innerHTML = html;
+    } catch(e) {
+        document.getElementById('forum-view').innerHTML = '<div class="AlertBox error">Failed to load thread.</div>';
+    }
+}
+
+async function submitReply(threadId) {
+    const content = document.getElementById('reply-content').value.trim();
+    const errEl = document.getElementById('reply-error');
+    errEl.style.display = 'none';
+    if (!content) { errEl.textContent = 'Reply content is required.'; errEl.style.display = 'block'; return; }
+    try {
+        const r = await fetch(`/api/forum/threads/${threadId}/posts`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + getToken() },
+            body: JSON.stringify({ content })
+        });
+        const data = await r.json();
+        if (!r.ok) { errEl.textContent = data.error || 'Failed to post reply.'; errEl.style.display = 'block'; return; }
+        location.reload();
+    } catch(e) {
+        errEl.textContent = 'Server error. Try again.';
+        errEl.style.display = 'block';
+    }
+}
+
+async function deletePost(postId) {
+    if (!confirm('Delete this post?')) return;
+    try {
+        const r = await fetch(`/api/forum/posts/${postId}`, {
+            method: 'DELETE',
+            headers: { 'Authorization': 'Bearer ' + getToken() }
+        });
+        if (r.ok) location.reload();
+        else alert('Could not delete post.');
+    } catch(e) {
+        alert('Server error.');
+    }
+}
+
+// Init
+checkAuth();
+route();
+</script>
+</body>
+</html>

@@ -5,6 +5,18 @@
       "PackagePath": "staticwebassets/Default.aspx"
     },
     {
+      "Id": "/home/runner/workspace/novetus-server/wwwroot/assets/manifest.json",
+      "PackagePath": "staticwebassets/assets/manifest.json"
+    },
+    {
+      "Id": "/home/runner/workspace/novetus-server/wwwroot/css/roblox2010.css",
+      "PackagePath": "staticwebassets/css/roblox2010.css"
+    },
+    {
+      "Id": "/home/runner/workspace/novetus-server/wwwroot/forum.html",
+      "PackagePath": "staticwebassets/forum.html"
+    },
+    {
       "Id": "/home/runner/workspace/novetus-server/wwwroot/images/Adventure.png",
       "PackagePath": "staticwebassets/images/Adventure.png"
     },
@@ -35,6 +47,18 @@
     {
       "Id": "/home/runner/workspace/novetus-server/wwwroot/images/Sports.png",
       "PackagePath": "staticwebassets/images/Sports.png"
+    },
+    {
+      "Id": "/home/runner/workspace/novetus-server/wwwroot/login.html",
+      "PackagePath": "staticwebassets/login.html"
+    },
+    {
+      "Id": "/home/runner/workspace/novetus-server/wwwroot/register.html",
+      "PackagePath": "staticwebassets/register.html"
+    },
+    {
+      "Id": "/home/runner/workspace/novetus-server/wwwroot/studio.html",
+      "PackagePath": "staticwebassets/studio.html"
     },
     {
       "Id": "obj/Debug/net8.0/staticwebassets/msbuild.RobloxServer.Microsoft.AspNetCore.StaticWebAssets.props",
