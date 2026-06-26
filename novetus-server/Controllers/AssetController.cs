@@ -17,7 +17,6 @@ public class AssetController : ControllerBase
     }
 
     // Entrega assets (meshes, texturas, roupas) pelo ID
-    [HttpGet("/asset/")]
     [HttpGet("/asset")]
     public async Task<IActionResult> GetAsset([FromQuery] long id)
     {

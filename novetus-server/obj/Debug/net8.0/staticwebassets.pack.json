@@ -1,0 +1,57 @@
+{
+  "Files": [
+    {
+      "Id": "/home/runner/workspace/novetus-server/wwwroot/Default.aspx",
+      "PackagePath": "staticwebassets/Default.aspx"
+    },
+    {
+      "Id": "/home/runner/workspace/novetus-server/wwwroot/images/Adventure.png",
+      "PackagePath": "staticwebassets/images/Adventure.png"
+    },
+    {
+      "Id": "/home/runner/workspace/novetus-server/wwwroot/images/City.png",
+      "PackagePath": "staticwebassets/images/City.png"
+    },
+    {
+      "Id": "/home/runner/workspace/novetus-server/wwwroot/images/Classic.png",
+      "PackagePath": "staticwebassets/images/Classic.png"
+    },
+    {
+      "Id": "/home/runner/workspace/novetus-server/wwwroot/images/Cthulu.png",
+      "PackagePath": "staticwebassets/images/Cthulu.png"
+    },
+    {
+      "Id": "/home/runner/workspace/novetus-server/wwwroot/images/Holiday3Button.png",
+      "PackagePath": "staticwebassets/images/Holiday3Button.png"
+    },
+    {
+      "Id": "/home/runner/workspace/novetus-server/wwwroot/images/Pirate.png",
+      "PackagePath": "staticwebassets/images/Pirate.png"
+    },
+    {
+      "Id": "/home/runner/workspace/novetus-server/wwwroot/images/SciFi.png",
+      "PackagePath": "staticwebassets/images/SciFi.png"
+    },
+    {
+      "Id": "/home/runner/workspace/novetus-server/wwwroot/images/Sports.png",
+      "PackagePath": "staticwebassets/images/Sports.png"
+    },
+    {
+      "Id": "obj/Debug/net8.0/staticwebassets/msbuild.RobloxServer.Microsoft.AspNetCore.StaticWebAssets.props",
+      "PackagePath": "build\\Microsoft.AspNetCore.StaticWebAssets.props"
+    },
+    {
+      "Id": "obj/Debug/net8.0/staticwebassets/msbuild.build.RobloxServer.props",
+      "PackagePath": "build\\RobloxServer.props"
+    },
+    {
+      "Id": "obj/Debug/net8.0/staticwebassets/msbuild.buildMultiTargeting.RobloxServer.props",
+      "PackagePath": "buildMultiTargeting\\RobloxServer.props"
+    },
+    {
+      "Id": "obj/Debug/net8.0/staticwebassets/msbuild.buildTransitive.RobloxServer.props",
+      "PackagePath": "buildTransitive\\RobloxServer.props"
+    }
+  ],
+  "ElementsToRemove": []
+}
