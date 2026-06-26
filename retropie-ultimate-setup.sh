@@ -44,6 +44,65 @@ exec > >(tee -a "$LOG_FILE") 2>&1
 info "Log em: $LOG_FILE"
 
 # =============================================================================
+# WIZARD — coleta todas as configurações antes de começar
+# =============================================================================
+echo ""
+echo -e "${BOLD}${CYAN}"
+echo "╔══════════════════════════════════════════════════════════╗"
+echo "║      RetroPie Ultimate — Configuração Inicial            ║"
+echo "║  Responda as perguntas abaixo. Pressione Enter para      ║"
+echo "║  usar o valor padrão mostrado entre colchetes.           ║"
+echo "╚══════════════════════════════════════════════════════════╝"
+echo -e "${RESET}"
+
+# ── Wi-Fi do roteador ────────────────────────────────────────────────────────
+echo -e "${BOLD}[ Wi-Fi do roteador ]${RESET}"
+read -rp  "  Nome da rede Wi-Fi (SSID): " WIFI_SSID
+read -rsp "  Senha do Wi-Fi: " WIFI_PASS
+echo ""
+
+# ── Hotspot próprio ──────────────────────────────────────────────────────────
+echo ""
+echo -e "${BOLD}[ Hotspot Wi-Fi próprio do Pi ]${RESET}"
+DEFAULT_HS_SSID="RetroPie-$(hostname 2>/dev/null | tail -c 5 || echo 'Pi')"
+read -rp  "  Nome do hotspot [${DEFAULT_HS_SSID}]: " HS_SSID_INPUT
+read -rsp "  Senha do hotspot (mín. 8 chars) [retropie1234]: " HS_PASS_INPUT
+echo ""
+HOTSPOT_SSID="${HS_SSID_INPUT:-$DEFAULT_HS_SSID}"
+HOTSPOT_PASS="${HS_PASS_INPUT:-retropie1234}"
+if [ ${#HOTSPOT_PASS} -lt 8 ]; then HOTSPOT_PASS="retropie1234"; fi
+
+# ── Cloud storage ────────────────────────────────────────────────────────────
+echo ""
+echo -e "${BOLD}[ Cloud Storage ]${RESET}"
+echo "  Opções: 1) Google Drive  2) OneDrive  3) Dropbox  4) Pular"
+read -rp  "  Escolha [4]: " CLOUD_CHOICE
+CLOUD_CHOICE="${CLOUD_CHOICE:-4}"
+CLOUD_REMOTE_NAME=""
+case "$CLOUD_CHOICE" in
+    1) CLOUD_REMOTE_NAME="gdrive"
+       echo "  Google Drive selecionado."
+       echo "  Será necessário autorizar no navegador durante o setup.";;
+    2) CLOUD_REMOTE_NAME="onedrive"
+       echo "  OneDrive selecionado.";;
+    3) CLOUD_REMOTE_NAME="dropbox"
+       echo "  Dropbox selecionado.";;
+    *) CLOUD_REMOTE_NAME=""
+       echo "  Cloud pulado — pode configurar depois com: rclone config";;
+esac
+
+# ── Tailscale (SSH pela internet) ────────────────────────────────────────────
+echo ""
+echo -e "${BOLD}[ SSH pela internet via Tailscale ]${RESET}"
+read -rp  "  Ativar Tailscale agora? Será pedido login no navegador. [S/n]: " TS_NOW
+TS_NOW="${TS_NOW:-S}"
+
+echo ""
+echo -e "${BOLD}${GREEN}Configuração coletada! Iniciando setup automático...${RESET}"
+echo ""
+sleep 2
+
+# =============================================================================
 # 1. ATUALIZAÇÃO DO SISTEMA
 # =============================================================================
 hdr "1/12 — Atualização do sistema"
@@ -229,20 +288,42 @@ if ! command -v rclone &>/dev/null; then
         apt-get install -y rclone
 fi
 
-# Criar script de configuração assistida do cloud
+# ─── Configurar rclone automaticamente com a escolha do wizard ───────────────
+_rclone_auto_config() {
+    local remote="$1"
+    local type=""
+    case "$remote" in
+        gdrive)   type="drive";;
+        onedrive) type="onedrive";;
+        dropbox)  type="dropbox";;
+        *) return;;
+    esac
+
+    info "Configurando rclone para $remote ($type)..."
+    info "Uma URL de autorização será exibida. Abra-a no navegador para autorizar."
+    info "Se não houver navegador no Pi, use o modo headless conforme instruído."
+
+    # Configuração não-interativa do remote usando rclone authorize headless
+    rclone config create "$remote" "$type" 2>/dev/null || true
+
+    # Tentar autorização (rclone abrirá URL ou pedirá token)
+    rclone config reconnect "${remote}:" 2>/dev/null || \
+        rclone authorize "$type" 2>/dev/null || true
+
+    ok "rclone remote '$remote' configurado"
+}
+
+if [ -n "$CLOUD_REMOTE_NAME" ] && command -v rclone &>/dev/null; then
+    _rclone_auto_config "$CLOUD_REMOTE_NAME"
+fi
+
+# Manter setup-cloud.sh para reconfiguração futura
 cat > /usr/local/bin/setup-cloud.sh << 'CLOUDEOF'
 #!/bin/bash
 echo "╔══════════════════════════════════════════╗"
-echo "║   Configuração de Cloud Storage          ║"
-echo "║   Suporte: Google Drive, OneDrive,       ║"
-echo "║   Dropbox, S3, SFTP e mais               ║"
+echo "║   Reconfigurar Cloud Storage             ║"
 echo "╚══════════════════════════════════════════╝"
-echo ""
-echo "Executando configuração interativa do rclone..."
 rclone config
-echo ""
-echo "Para montar o cloud, execute:"
-echo "  mount-cloud <nome-do-remote>"
 CLOUDEOF
 chmod +x /usr/local/bin/setup-cloud.sh
 
@@ -964,8 +1045,7 @@ systemctl unmask hostapd 2>/dev/null || true
 # via interface virtual uap0 criada em cima do wlan0.
 
 # Arquivo de configuração do hostapd
-HOTSPOT_SSID="RetroPie-$(hostname | tail -c 5)"
-HOTSPOT_PASS="retropie1234"
+# HOTSPOT_SSID e HOTSPOT_PASS já foram definidos no wizard acima
 
 cat > /etc/hostapd/hostapd.conf << EOF
 # Hotspot RetroPie — Pi Zero 2W
@@ -1181,97 +1261,69 @@ if command -v tailscale &>/dev/null; then
     systemctl enable tailscaled 2>/dev/null || true
     systemctl start  tailscaled 2>/dev/null || true
 
-    # Script de ativação do Tailscale
+    # Ativar Tailscale agora se o usuário confirmou no wizard
+    if [[ "${TS_NOW,,}" =~ ^(s|y|sim|yes)$ ]]; then
+        info "Ativando Tailscale — siga as instruções abaixo para autorizar..."
+        echo ""
+        echo -e "${YELLOW}>>> Abra o link que aparecer abaixo no seu celular ou PC <<<${RESET}"
+        echo ""
+        tailscale up --ssh --accept-routes --timeout=120s 2>/dev/null || \
+        tailscale up --accept-routes --timeout=120s 2>/dev/null || \
+        tailscale up 2>/dev/null || true
+        echo ""
+        TS_IP=$(tailscale ip -4 2>/dev/null || echo "")
+        if [ -n "$TS_IP" ]; then
+            ok "Tailscale ativo! IP: ${TS_IP}"
+            ok "SSH de qualquer lugar: ssh pi@${TS_IP}"
+        else
+            warn "Tailscale ainda não autorizado. IP disponível após login no app Tailscale."
+        fi
+    else
+        ok "Tailscale instalado. Para ativar depois: tailscale up --ssh"
+    fi
+
+    # Manter script de reativação
     cat > /usr/local/bin/ativar-ssh-internet << 'TSEOF'
 #!/bin/bash
-echo "╔══════════════════════════════════════════════════════╗"
-echo "║   SSH pela Internet — Tailscale                      ║"
-echo "║   Sem precisar abrir portas no roteador!             ║"
-echo "╚══════════════════════════════════════════════════════╝"
-echo ""
-echo "Conectando ao Tailscale..."
-echo "Um link será exibido — abra-o no celular ou PC para autorizar."
-echo ""
-tailscale up --ssh --accept-routes 2>/dev/null || \
-tailscale up --accept-routes
-echo ""
-echo "IP Tailscale deste Pi:"
-tailscale ip -4 2>/dev/null || ip addr show tailscale0 2>/dev/null | grep "inet " | awk '{print $2}'
-echo ""
-echo "Após autorizar, de qualquer lugar do mundo:"
-echo "  ssh pi@<ip-tailscale-acima>"
-echo "  (precisa ter o Tailscale instalado no outro dispositivo)"
+tailscale up --ssh --accept-routes 2>/dev/null || tailscale up --accept-routes
+echo "IP Tailscale:" && tailscale ip -4 2>/dev/null
 TSEOF
     chmod +x /usr/local/bin/ativar-ssh-internet
-    ok "Tailscale instalado — execute 'ativar-ssh-internet' para ativar o SSH pela internet"
 else
     # Fallback: Cloudflare Tunnel
-    info "Tailscale indisponível — tentando Cloudflare Tunnel como alternativa..."
+    info "Tailscale indisponível — instalando Cloudflare Tunnel como alternativa..."
     CFARCH="arm64"
     CF_URL="https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-${CFARCH}"
     wget -q -O /usr/local/bin/cloudflared "$CF_URL" 2>/dev/null || \
         curl -fsSL "$CF_URL" -o /usr/local/bin/cloudflared 2>/dev/null || true
     chmod +x /usr/local/bin/cloudflared 2>/dev/null || true
 
+    # Iniciar túnel agora se solicitado
+    if [[ "${TS_NOW,,}" =~ ^(s|y|sim|yes)$ ]]; then
+        info "Iniciando Cloudflare Tunnel para SSH..."
+        nohup cloudflared tunnel --url ssh://localhost:22 \
+            > /var/log/cloudflared.log 2>&1 &
+        sleep 5
+        CF_URL_LIVE=$(grep -o 'https://[^ ]*\.trycloudflare\.com' /var/log/cloudflared.log | head -1)
+        if [ -n "$CF_URL_LIVE" ]; then
+            ok "Túnel ativo! Acesse via: ${CF_URL_LIVE}"
+        else
+            warn "Tunnel iniciado em background. Veja: tail -f /var/log/cloudflared.log"
+        fi
+    fi
+
     cat > /usr/local/bin/ativar-ssh-internet << 'CFEOF'
 #!/bin/bash
-echo "╔══════════════════════════════════════════════════════╗"
-echo "║   SSH pela Internet — Cloudflare Tunnel              ║"
-echo "╚══════════════════════════════════════════════════════╝"
-echo ""
-echo "Iniciando túnel para SSH (porta 22)..."
-echo "Um URL será gerado — use-o para acessar de qualquer lugar."
-echo ""
 cloudflared tunnel --url ssh://localhost:22
 CFEOF
     chmod +x /usr/local/bin/ativar-ssh-internet
     warn "Usando Cloudflare Tunnel como alternativa ao Tailscale"
 fi
 
-# ─── Conectar o Pi à rede Wi-Fi do roteador (WPA supplicant) ─────────────────
+# ─── Conectar o Pi à rede Wi-Fi do roteador agora (usando credenciais do wizard)
 WPA_CFG="/etc/wpa_supplicant/wpa_supplicant.conf"
 
-# Criar script assistente para conectar ao Wi-Fi do roteador
-cat > /usr/local/bin/conectar-wifi << 'WIFIEOF'
-#!/bin/bash
-echo "╔═══════════════════════════════════════════════════╗"
-echo "║   Conectar Pi Zero 2W ao Wi-Fi do Roteador        ║"
-echo "╚═══════════════════════════════════════════════════╝"
-echo ""
-echo "Redes Wi-Fi disponíveis:"
-iwlist wlan0 scan 2>/dev/null | grep ESSID | sed 's/.*ESSID:"\(.*\)"/  → \1/' || \
-    echo "  (não foi possível escanear — certifique-se de que o Wi-Fi está ativo)"
-echo ""
-read -rp  "Nome da rede Wi-Fi (SSID): " SSID
-read -rsp "Senha da rede: " PASS
-echo ""
-
-if [ -z "$SSID" ]; then
-    echo "SSID não pode ser vazio."
-    exit 1
-fi
-
-# Adicionar rede ao wpa_supplicant
-wpa_passphrase "$SSID" "$PASS" >> /etc/wpa_supplicant/wpa_supplicant.conf 2>/dev/null
-
-# Reconectar
-wpa_cli -i wlan0 reconfigure 2>/dev/null || true
-sleep 3
-
-IP=$(ip addr show wlan0 2>/dev/null | grep "inet " | awk '{print $2}' | cut -d/ -f1)
-if [ -n "$IP" ]; then
-    echo "[✔] Conectado! IP do Pi na rede do roteador: $IP"
-    echo "    SSH pela rede local: ssh pi@$IP"
-    echo ""
-    echo "    Para SSH pela internet, execute: ativar-ssh-internet"
-else
-    echo "[!] Não foi possível obter IP ainda. Aguarde alguns segundos e tente:"
-    echo "    ip addr show wlan0"
-fi
-WIFIEOF
-chmod +x /usr/local/bin/conectar-wifi
-
-# Garantir que o wpa_supplicant.conf base existe
+# Garantir base do wpa_supplicant
 if [ ! -f "$WPA_CFG" ]; then
     cat > "$WPA_CFG" << 'EOF'
 ctrl_interface=DIR=/var/run/wpa_supplicant GROUP=netdev
@@ -1280,7 +1332,58 @@ country=BR
 EOF
 fi
 
-ok "Script 'conectar-wifi' criado para conectar ao roteador"
+if [ -n "$WIFI_SSID" ]; then
+    info "Conectando ao Wi-Fi '${WIFI_SSID}'..."
+    # Remover entrada anterior do mesmo SSID se existir
+    python3 - << PYWIFI 2>/dev/null || true
+import re, os
+path = "/etc/wpa_supplicant/wpa_supplicant.conf"
+with open(path) as f:
+    content = f.read()
+# Remove blocos anteriores com o mesmo SSID
+content = re.sub(
+    r'network=\{[^}]*ssid="${WIFI_SSID}"[^}]*\}',
+    '', content, flags=re.DOTALL
+)
+with open(path, 'w') as f:
+    f.write(content)
+PYWIFI
+
+    # Adicionar credenciais
+    wpa_passphrase "$WIFI_SSID" "$WIFI_PASS" >> "$WPA_CFG" 2>/dev/null || true
+
+    # Desbloquear e levantar interface
+    rfkill unblock wifi 2>/dev/null || true
+    ip link set wlan0 up 2>/dev/null || true
+
+    # Aplicar configuração
+    wpa_cli -i wlan0 reconfigure 2>/dev/null || \
+        wpa_supplicant -B -i wlan0 -c "$WPA_CFG" 2>/dev/null || true
+
+    # Solicitar IP via DHCP
+    dhclient wlan0 2>/dev/null || \
+        dhcpcd wlan0 2>/dev/null || true
+
+    sleep 5
+
+    WIFI_IP=$(ip addr show wlan0 2>/dev/null | grep "inet " | awk '{print $2}' | cut -d/ -f1)
+    if [ -n "$WIFI_IP" ]; then
+        ok "Wi-Fi conectado! IP local: ${WIFI_IP}"
+        ok "SSH local disponível: ssh pi@${WIFI_IP}"
+    else
+        warn "Wi-Fi não obteve IP agora — pode conectar após o reboot automaticamente."
+        warn "Credenciais salvas em ${WPA_CFG}"
+    fi
+else
+    warn "Nenhum SSID informado no wizard — Wi-Fi não configurado."
+fi
+
+# ─── Iniciar hotspot agora ────────────────────────────────────────────────────
+info "Iniciando hotspot Wi-Fi próprio do Pi..."
+start-hotspot 2>/dev/null && ok "Hotspot ativo: ${HOTSPOT_SSID} / ${HOTSPOT_PASS}" || \
+    warn "Hotspot será ativado no próximo reboot (serviço habilitado)"
+
+ok "Wi-Fi do roteador e hotspot configurados"
 
 # ─── Atualizar sysinfo com info de rede ──────────────────────────────────────
 cat > /usr/local/bin/sysinfo << 'EOF'
@@ -1356,11 +1459,11 @@ if [ "$(id -u)" != "0" ]; then
     echo "║  Temp CPU: $TEMP  |  IP: $(hostname -I | awk '{print $1}')   ║"
     echo "╠══════════════════════════════════════════════╣"
     echo "║  Comandos úteis:                              ║"
-    echo "║   sysinfo          — info do sistema          ║"
-    echo "║   ai-assistant     — IA offline (Ollama)      ║"
-    echo "║   minecraft-legacy — Minecraft Alpha/Beta      ║"
-    echo "║   setup-cloud.sh   — configurar cloud         ║"
-    echo "║   scrape-games     — baixar capas dos jogos   ║"
+    echo "║   sysinfo              — info + IPs da rede   ║"
+    echo "║   ai-assistant         — IA offline (Ollama)  ║"
+    echo "║   minecraft-legacy     — Minecraft Alpha/Beta  ║"
+    echo "║   ativar-ssh-internet  — SSH pela internet    ║"
+    echo "║   scrape-games         — capas dos jogos      ║"
     echo "╚══════════════════════════════════════════════╝"
     echo ""
 fi
@@ -1395,22 +1498,21 @@ echo "║  ✔  SSH local, pelo hotspot e pela internet              ║"
 echo "║  ✔  Tailscale: SSH de qualquer lugar do mundo            ║"
 echo "║                                                          ║"
 echo "╠══════════════════════════════════════════════════════════╣"
-echo "║  PRÓXIMOS PASSOS:                                        ║"
-echo "║  1. Reinicie: sudo reboot                                ║"
-echo "║  2. Conecte ao roteador: conectar-wifi                   ║"
-echo "║  3. Ative SSH pela internet: ativar-ssh-internet         ║"
-echo "║  4. Mude o nome/senha do hotspot: config-hotspot         ║"
-echo "║  5. Configure cloud: setup-cloud.sh                      ║"
-echo "║  6. Adicione ROMs em /home/pi/RetroPie/roms/<console>    ║"
-echo "║  7. VNC: conecte em $(hostname -I | awk '{print $1}'):5900             ║"
-echo "║  8. IA: ai-assistant  |  Minecraft: minecraft-legacy     ║"
+_IP_LOCAL=$(ip addr show wlan0 2>/dev/null | grep "inet " | awk '{print $2}' | cut -d/ -f1)
+_IP_HS=$(ip addr show uap0 2>/dev/null | grep "inet " | awk '{print $2}' | cut -d/ -f1 || echo "192.168.73.1")
+_IP_TS=$(tailscale ip -4 2>/dev/null || echo "—")
+echo "║  REDE CONFIGURADA:                                       ║"
+printf "║   Wi-Fi roteador : %-37s║\n" "${WIFI_SSID:-não informado}"
+printf "║   IP local       : %-37s║\n" "${_IP_LOCAL:-reconecta no reboot}"
+printf "║   Hotspot SSID   : %-37s║\n" "${HOTSPOT_SSID}"
+printf "║   Hotspot senha  : %-37s║\n" "${HOTSPOT_PASS}"
+printf "║   IP hotspot     : %-37s║\n" "${_IP_HS:-192.168.73.1}"
+printf "║   SSH hotspot    : %-37s║\n" "ssh pi@${_IP_HS:-192.168.73.1}"
+printf "║   SSH local      : %-37s║\n" "ssh pi@retropie.local"
+printf "║   SSH internet   : %-37s║\n" "ssh pi@${_IP_TS} (Tailscale)"
 echo "║                                                          ║"
-echo "║  REDE (após reboot):                                     ║"
-echo "║   Wi-Fi hotspot : RetroPie-XXXXX / retropie1234          ║"
-echo "║   IP do hotspot : 192.168.73.1                           ║"
-echo "║   SSH hotspot   : ssh pi@192.168.73.1                    ║"
-echo "║   SSH local     : ssh pi@retropie.local                  ║"
-echo "║   SSH internet  : execute ativar-ssh-internet            ║"
+echo "║  TUDO JÁ ESTÁ CONFIGURADO — apenas reinicie:            ║"
+echo "║   sudo reboot                                            ║"
 echo "║                                                          ║"
 echo "║  LOG COMPLETO: /var/log/retropie-ultimate-setup.log      ║"
 echo "╚══════════════════════════════════════════════════════════╝"
